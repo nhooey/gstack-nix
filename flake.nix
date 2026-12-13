@@ -17,18 +17,8 @@
     # (or another nix-systems list) once nix/gstack.nix has the other hashes.
     systems.url = "github:nix-systems/aarch64-darwin";
 
-    treefmt-nix = {
-      url = "github:numtide/treefmt-nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # `agent-skills-nix` is the builder library, not a skill — it provides the
-    # `flakeModules.devshellSkills` flake-parts module that wires the dev-shell
-    # skill set in below. That module bundles numtide/devshell, so this flake
-    # needs no `devshell` input of its own. The skill sources themselves are NOT
-    # inputs here: they live only in the `skills-devshell/` sub-flake's lock,
-    # which this dev shell invokes at RUNTIME (never as a root input), keeping
-    # this flake a leaf with zero skill inputs.
+    # `agent-skills-nix` is the builder library used below (`lib.mkSkillFlake`)
+    # to package each rendered gstack skill as `agent-skill-garrytan-<name>`.
     agent-skills-nix = {
       url = "github:nhooey/agent-skills-nix";
       inputs = {
@@ -37,6 +27,11 @@
         flake-parts.follows = "flake-parts";
         treefmt-nix.follows = "treefmt-nix";
       };
+    };
+
+    devshell = {
+      url = "github:numtide/devshell";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
 
     document-skills = {
@@ -48,6 +43,11 @@
         treefmt-nix.follows = "treefmt-nix";
         agent-skills-nix.follows = "agent-skills-nix";
       };
+    };
+
+    treefmt-nix = {
+      url = "github:numtide/treefmt-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
@@ -64,23 +64,9 @@
       systems = import systems;
 
       imports = [
-        # Bundles numtide/devshell + the whole dev-shell skills convention
-        # (motd, install-skills startup, the ci/dev/maintenance command trio,
-        # and the reap-skills/update-skills-devshell pair). Configured via the
-        # `agent-skills-nix.devshellSkills` options block below.
-        inputs.agent-skills-nix.flakeModules.devshellSkills
+        inputs.devshell.flakeModule
         treefmt-nix.flakeModule
       ];
-
-      # nix-gstack's own motd (the pancake banner), which replaces the
-      # module's generated banner.
-      agent-skills-nix.devshellSkills = {
-        name = "nix-gstack";
-        motd = ''
-          {bold}{14}🥞 Entering nix-gstack dev shell{reset}
-          Run {bold}menu{reset} to list available commands.
-        '';
-      };
 
       perSystem =
         { pkgs, system, ... }:
@@ -199,13 +185,13 @@
             };
           };
 
-          # The devshellSkills module (imported above) supplies this devShell's
-          # name, motd, the install-skills startup, the ci/dev/maintenance
-          # command trio (check / fmt / update-flake), and the skills commands
-          # (reap-skills / update-skills-devshell). Only nix-gstack-specific
-          # packages and commands are set here; both are list options, so they
-          # merge onto the module's rather than replacing them.
           devshells.default = {
+            name = "nix-gstack";
+            motd = ''
+              {bold}{14}🥞 Entering nix-gstack dev shell{reset}
+              Run {bold}menu{reset} to list available commands.
+            '';
+
             packages = [
               pkgs.gh
               pkgs.git
@@ -217,14 +203,32 @@
             commands = [
               {
                 category = "ci";
+                name = "check";
+                help = "Run all flake checks";
+                command = "nix flake check";
+              }
+              {
+                category = "ci";
                 name = "fmt-check";
                 help = "Verify formatting without writing changes";
                 command = "nix fmt -- --ci";
               }
               {
+                category = "dev";
+                name = "fmt";
+                help = "Format all files";
+                command = "nix fmt";
+              }
+              {
                 category = "maintenance";
                 package = nix-gstack;
                 help = "Re-pin gstack's source and node_modules hashes (nix-gstack pin)";
+              }
+              {
+                category = "maintenance";
+                name = "update-flake";
+                help = "Update flake.lock inputs";
+                command = "nix flake update";
               }
             ];
           };
