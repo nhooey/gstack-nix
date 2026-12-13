@@ -4,7 +4,7 @@ Nix flake providing [gstack](https://github.com/garrytan/gstack) packaging, inte
 
 ## What's here
 
-- `flake.nix` — flake-parts skeleton importing agent-skills-nix's `devshellSkills` module (which brings [devshell](https://github.com/numtide/devshell) and the skills commands) and [treefmt-nix](https://github.com/numtide/treefmt-nix) (nixfmt only), plus one `agent-skill-garrytan-<name>` package per gstack skill
+- `flake.nix` — flake-parts skeleton importing [devshell](https://github.com/numtide/devshell) and [treefmt-nix](https://github.com/numtide/treefmt-nix) (nixfmt only), plus one `agent-skill-garrytan-<name>` package per gstack skill
 - `nix/gstack.nix` — `packages.<sys>.gstack` (also exposed as `default`): a hermetic build.
   A fixed-output `node_modules` derivation runs `bun install --frozen-lockfile --ignore-scripts` with network, then `bun run build` compiles the `browse` / `design` / `make-pdf` binaries inside the Nix sandbox (Chromium from `pkgs.playwright-driver`, no runtime download).
   The output is a `gstack-setup` launcher that copies the prebuilt tree into `$GSTACK_HOME` (default `~/.local/share/gstack`) and runs the upstream `setup` with `GSTACK_PREBUILT=1`, so activation is offline and only does skill registration
@@ -22,8 +22,6 @@ check       # nix flake check
 fmt         # nix fmt (nixfmt)
 fmt-check   # verify formatting without writing
 update-flake
-reap-skills             # remove the skills this dev shell installed
-update-skills-devshell  # bump the skills-devshell/ lock (the skill set)
 nix-gstack pin          # re-pin gstack to upstream HEAD (--help for options)
 ```
 
