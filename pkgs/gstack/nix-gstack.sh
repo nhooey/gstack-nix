@@ -1,8 +1,8 @@
 # nix-gstack: maintenance commands for this repository's gstack package.
 #
 # Sourcing this file defines its functions without running anything;
-# tests/nix-gstack does that to test the argument parsing and the edits
-# to nix/gstack.nix.
+# tests/integration/nix-gstack.sh does that to test the argument parsing
+# and the edits to pkgs/gstack/default.nix.
 
 # The `lib.fakeHash` value: a hash no fetch can match, so the build's
 # mismatch error reports the real one.
@@ -14,7 +14,7 @@ usage() {
 Usage: nix-gstack [-h|--help] COMMAND [OPTION...]
 
 Commands:
-  pin     Re-pin the gstack source and its node_modules hash in nix/gstack.nix
+  pin     Re-pin the gstack source and its node_modules hash in pkgs/gstack/default.nix
 
 Run `nix-gstack COMMAND --help` for a command's options.
 EOF
@@ -24,10 +24,10 @@ pin_usage() {
   cat <<'EOF'
 Usage: nix-gstack pin [--rev REV | --node-modules-only] [--system SYSTEM]
 
-Points nix/gstack.nix at an upstream gstack commit and re-pins the hashes
+Points pkgs/gstack/default.nix at an upstream gstack commit and re-pins the hashes
 that depend on it: src.hash, then the SYSTEM entry of nodeModulesHash.
 Each hash comes from the mismatch error of a build against a fake hash.
-On failure nix/gstack.nix is restored as it was.
+On failure pkgs/gstack/default.nix is restored as it was.
 
 Options:
   --rev REV             upstream commit to pin (default: upstream HEAD)
@@ -174,7 +174,7 @@ cmd_pin() {
   parse_pin_args "$@"
   local root file backup rev system hash
   root=$(git rev-parse --show-toplevel)
-  file=$root/nix/gstack.nix
+  file=$root/pkgs/gstack/default.nix
   system=${pin_system:-$(current_system)}
 
   backup=$(mktemp)
