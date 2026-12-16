@@ -101,22 +101,22 @@ check "parse_got_hash prints nothing without a mismatch" [ -z "$got" ]
 
 # cmd_pin end to end, with git and the Nix builds stubbed out: a stub
 # fetch_hash returns a fixed hash, or fails like a broken build.
-mkdir -p repo/nix
-cp "$gstack_nix" repo/nix/gstack.nix
-chmod u+w repo/nix/gstack.nix
+mkdir -p repo/pkgs/gstack
+cp "$gstack_nix" repo/pkgs/gstack/default.nix
+chmod u+w repo/pkgs/gstack/default.nix
 git() { echo "$PWD/repo"; }
 current_system() { echo aarch64-darwin; }
 fetch_hash() { echo "sha256-$3="; }
 (cmd_pin --rev "$rev") 2>/dev/null
 check "pin writes the learned src hash" \
-  grep -qF 'hash = "sha256-src=";' repo/nix/gstack.nix
+  grep -qF 'hash = "sha256-src=";' repo/pkgs/gstack/default.nix
 check "pin writes the learned nodeModulesHash" \
-  grep -qF '"aarch64-darwin" = "sha256-nodeModules=";' repo/nix/gstack.nix
+  grep -qF '"aarch64-darwin" = "sha256-nodeModules=";' repo/pkgs/gstack/default.nix
 
-cp "$gstack_nix" repo/nix/gstack.nix
+cp "$gstack_nix" repo/pkgs/gstack/default.nix
 fetch_hash() { [ "$3" = src ] && echo sha256-src= || return 1; }
 (set -e; cmd_pin --rev "$rev") 2>/dev/null
 check "pin fails when a build does" [ $? -ne 0 ]
-check "a failed pin restores nix/gstack.nix" diff -q "$gstack_nix" repo/nix/gstack.nix
+check "a failed pin restores pkgs/gstack/default.nix" diff -q "$gstack_nix" repo/pkgs/gstack/default.nix
 
 [ "$failures" -eq 0 ]

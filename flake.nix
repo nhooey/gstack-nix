@@ -14,7 +14,7 @@
 
     # aarch64-darwin only: the node_modules hash for gstack 088bfc5 has been
     # computed only there. Override this input with github:nix-systems/default
-    # (or another nix-systems list) once nix/gstack.nix has the other hashes.
+    # (or another nix-systems list) once pkgs/gstack/default.nix has the other hashes.
     systems.url = "github:nix-systems/aarch64-darwin";
 
     # `agent-skills-nix` is the builder library used below (`lib.mkSkillFlake`)
@@ -25,68 +25,67 @@
         nixpkgs.follows = "nixpkgs";
         systems.follows = "systems";
         flake-parts.follows = "flake-parts";
-        treefmt-nix.follows = "treefmt-nix";
       };
-    };
-
-    devshell = {
-      url = "github:numtide/devshell";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    document-skills = {
-      url = "github:nhooey/document-skills";
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-        systems.follows = "systems";
-        flake-parts.follows = "flake-parts";
-        treefmt-nix.follows = "treefmt-nix";
-        agent-skills-nix.follows = "agent-skills-nix";
-      };
-    };
-
-    treefmt-nix = {
-      url = "github:numtide/treefmt-nix";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
   outputs =
     {
-      self,
       nixpkgs,
       flake-parts,
       systems,
-      treefmt-nix,
       ...
     }@inputs:
+    let
+      # Every upstream skill: a top-level folder with a SKILL.md template,
+      # except these. The root `gstack` skill routes to all the others,
+      # and a consumer installs only the ones it picks; `claude-code` and
+      # `connect-chrome` have templates that render nothing for Claude Code.
+      notRendered = [
+        "claude-code"
+        "connect-chrome"
+        "gstack"
+      ];
+
+      skillNamesFor =
+        lib: src:
+        lib.filter (
+          name: !lib.elem name notRendered && builtins.pathExists "${src}/${name}/SKILL.md.tmpl"
+        ) (lib.attrNames (lib.filterAttrs (_: type: type == "directory") (builtins.readDir src)));
+    in
     flake-parts.lib.mkFlake { inherit inputs; } {
       systems = import systems;
 
       imports = [
-        inputs.devshell.flakeModule
-        treefmt-nix.flakeModule
+        inputs.flake-parts.flakeModules.partitions
       ];
+
+      partitionedAttrs = {
+        checks = "dev";
+        devShells = "dev";
+        formatter = "dev";
+      };
+
+      partitions.dev = {
+        extraInputsFlake = ./dev;
+        module = {
+          _module.args = {
+            inherit skillNamesFor;
+          };
+          imports = [
+            ./dev/flake-module.nix
+          ];
+        };
+      };
 
       perSystem =
         { pkgs, system, ... }:
         let
           inherit (pkgs) lib;
-          gstack = pkgs.callPackage ./nix/gstack.nix { };
+          gstack = pkgs.callPackage ./pkgs/gstack { };
           inherit (gstack.passthru) skills src;
 
-          # Every upstream skill: a top-level folder with a SKILL.md template,
-          # except these. The root `gstack` skill routes to all the others,
-          # and a consumer installs only the ones it picks; `claude-code` and
-          # `connect-chrome` have templates that render nothing for Claude Code.
-          notRendered = [
-            "claude-code"
-            "connect-chrome"
-            "gstack"
-          ];
-          skillNames = lib.filter (
-            name: !lib.elem name notRendered && builtins.pathExists "${src}/${name}/SKILL.md.tmpl"
-          ) (lib.attrNames (lib.filterAttrs (_: type: type == "directory") (builtins.readDir src)));
+          skillNames = skillNamesFor lib src;
 
           # One `agent-skill-garrytan-<name>` package per skill, from its
           # rendered folder, so an agent-skills-nix consumer can list nix-gstack
@@ -106,131 +105,11 @@
                   inherit (gstack.passthru.gstack) version;
                 }).packages.${system}
           ) { } skillNames;
-
-          # The repository's maintenance tool, from nix/nix-gstack.sh.
-          nix-gstack = pkgs.writeShellApplication {
-            name = "nix-gstack";
-            runtimeInputs = [
-              pkgs.coreutils
-              pkgs.gawk
-              pkgs.git
-              pkgs.gnugrep
-              pkgs.gnused
-              pkgs.nix
-            ];
-            text = builtins.readFile ./nix/nix-gstack.sh;
-          };
         in
         {
           packages = skillPackages // {
             inherit gstack;
             default = gstack;
-          };
-
-          checks = {
-            # Refuses the build if bun.lock references any package name
-            # listed in nix/compromised-packages.txt (Mini Shai-Hulud, etc.).
-            # Runs on `nix flake check` so supply-chain regressions surface
-            # without a full FOD rebuild.
-            supply-chain = gstack.passthru.supplyChainCheck;
-
-            # The scan behind `supply-chain` rejects a listed name, and only
-            # exact package names, and fails on inputs it cannot read: fixture
-            # lockfiles in tests/supply-chain-scan.
-            supply-chain-scan =
-              pkgs.runCommand "supply-chain-scan-test" { nativeBuildInputs = [ pkgs.bun ]; }
-                ''
-                  bash ${./tests/supply-chain-scan/test.sh} \
-                    ${./nix/supply-chain-scan.sh} ${./tests/supply-chain-scan/fixtures}
-                  touch $out
-                '';
-
-            # nix-gstack's argument parsing and its edits to nix/gstack.nix.
-            nix-gstack = pkgs.runCommand "nix-gstack-test" { } ''
-              bash ${./tests/nix-gstack/test.sh} ${./nix/nix-gstack.sh} ${./nix/gstack.nix}
-              touch $out
-            '';
-
-            # Every packaged skill is rendered to point at the store, not at
-            # ~/.claude/skills/gstack.
-            skills-render = pkgs.runCommand "skills-render-test" { } ''
-              bash ${./tests/skills-render/test.sh} ${skills} ${lib.escapeShellArgs skillNames}
-              touch $out
-            '';
-
-            # `nix flake check` only evaluates packages; this builds them all,
-            # so a failed upstream patch (--replace-fail) or a broken skill
-            # package fails the check.
-            packages = pkgs.linkFarmFromDrvs "nix-gstack-packages" (
-              lib.attrValues skillPackages
-              ++ [
-                gstack
-                nix-gstack
-              ]
-            );
-          };
-
-          treefmt = {
-            projectRootFile = "flake.nix";
-            # Only nixfmt: shfmt, prettier and the like would force opinions
-            # on consumers, so each needs its excludes worked out before it
-            # is enabled.
-            programs.nixfmt.enable = true;
-            settings.global.excludes = [
-              "**/*.lock"
-            ];
-            settings.formatter.markdown-sentence-per-line = {
-              command = pkgs.lib.getExe inputs.document-skills.packages.${system}.markdown-sentence-per-line;
-              includes = [ "*.md" ];
-            };
-          };
-
-          devshells.default = {
-            name = "nix-gstack";
-            motd = ''
-              {bold}{14}🥞 Entering nix-gstack dev shell{reset}
-              Run {bold}menu{reset} to list available commands.
-            '';
-
-            packages = [
-              pkgs.gh
-              pkgs.git
-              pkgs.jq
-              pkgs.nix
-              pkgs.ripgrep
-            ];
-
-            commands = [
-              {
-                category = "ci";
-                name = "check";
-                help = "Run all flake checks";
-                command = "nix flake check";
-              }
-              {
-                category = "ci";
-                name = "fmt-check";
-                help = "Verify formatting without writing changes";
-                command = "nix fmt -- --ci";
-              }
-              {
-                category = "dev";
-                name = "fmt";
-                help = "Format all files";
-                command = "nix fmt";
-              }
-              {
-                category = "maintenance";
-                package = nix-gstack;
-                help = "Re-pin gstack's source and node_modules hashes (nix-gstack pin)";
-              }
-              {
-                category = "maintenance";
-                name = "update-flake";
-                help = "Update flake.lock inputs";
-                command = "nix flake update";
-              }
-            ];
           };
         };
     };
