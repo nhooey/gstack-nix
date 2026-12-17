@@ -31,8 +31,8 @@
 #      touching the network.
 #
 # Re-pinning to a new upstream rev, or re-pinning `nodeModulesHash` after
-# a bun or nixpkgs bump or for a new system: `nix-gstack pin` in the dev
-# shell (`nix-gstack pin --help` for its options).
+# a bun or nixpkgs bump or for a new system: `gstack-nix pin` in the dev
+# shell (`gstack-nix pin --help` for its options).
 {
   pkgs,
 }:
@@ -327,8 +327,8 @@ pkgs.writeShellApplication {
       GSTACK_PREBUILT=1 — the build/install/codesign half is gated out, so
       activation is offline and only does skill registration.
 
-      Re-pinning the source and node_modules: `nix-gstack pin` in the
-      nix-gstack dev shell.
+      Re-pinning the source and node_modules: `gstack-nix pin` in the
+      gstack-nix dev shell.
     '';
     homepage = "https://github.com/garrytan/gstack";
     license = lib.licenses.mit;
