@@ -23,9 +23,9 @@
       skillNames = skillNamesFor lib src;
       skillPackages = lib.filterAttrs (key: _: lib.hasPrefix "agent-skill-" key) self'.packages;
 
-      # The repository's maintenance tool, from pkgs/gstack/nix-gstack.sh.
-      nix-gstack = pkgs.writeShellApplication {
-        name = "nix-gstack";
+      # The repository's maintenance tool, from pkgs/gstack/gstack-nix.sh.
+      gstack-nix = pkgs.writeShellApplication {
+        name = "gstack-nix";
         runtimeInputs = [
           pkgs.coreutils
           pkgs.gawk
@@ -34,7 +34,7 @@
           pkgs.gnused
           pkgs.nix
         ];
-        text = builtins.readFile ../pkgs/gstack/nix-gstack.sh;
+        text = builtins.readFile ../pkgs/gstack/gstack-nix.sh;
       };
     in
     {
@@ -56,9 +56,9 @@
               touch $out
             '';
 
-        # nix-gstack's argument parsing and its edits to pkgs/gstack/default.nix.
-        nix-gstack = pkgs.runCommand "nix-gstack-test" { } ''
-          bash ${../tests/integration/nix-gstack.sh} ${../pkgs/gstack/nix-gstack.sh} ${../pkgs/gstack/default.nix}
+        # gstack-nix's argument parsing and its edits to pkgs/gstack/default.nix.
+        gstack-nix = pkgs.runCommand "gstack-nix-test" { } ''
+          bash ${../tests/integration/gstack-nix.sh} ${../pkgs/gstack/gstack-nix.sh} ${../pkgs/gstack/default.nix}
           touch $out
         '';
 
@@ -72,11 +72,11 @@
         # `nix flake check` only evaluates packages; this builds them all,
         # so a failed upstream patch (--replace-fail) or a broken skill
         # package fails the check.
-        packages = pkgs.linkFarmFromDrvs "nix-gstack-packages" (
+        packages = pkgs.linkFarmFromDrvs "gstack-nix-packages" (
           lib.attrValues skillPackages
           ++ [
             gstack
-            nix-gstack
+            gstack-nix
           ]
         );
       };
@@ -99,9 +99,9 @@
       };
 
       devshells.default = {
-        name = "nix-gstack-dev";
+        name = "gstack-nix-dev";
         motd = ''
-          {bold}{14}🥞 Entering nix-gstack dev shell{reset}
+          {bold}{14}🥞 Entering gstack-nix dev shell{reset}
           Run {bold}menu{reset} to list available commands.
         '';
 
@@ -134,8 +134,8 @@
           }
           {
             category = "maintenance";
-            package = nix-gstack;
-            help = "Re-pin gstack's source and node_modules hashes (nix-gstack pin)";
+            package = gstack-nix;
+            help = "Re-pin gstack's source and node_modules hashes (gstack-nix pin)";
           }
           {
             category = "maintenance";

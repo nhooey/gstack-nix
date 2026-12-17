@@ -1,4 +1,4 @@
-# nix-gstack
+# gstack-nix
 
 Nix flake providing [gstack](https://github.com/garrytan/gstack) packaging, intended to be pulled into an NUR Packages repository.
 
@@ -10,7 +10,7 @@ Nix flake providing [gstack](https://github.com/garrytan/gstack) packaging, inte
   The output is a `gstack-setup` launcher that copies the prebuilt tree into `$GSTACK_HOME` (default `~/.local/share/gstack`) and runs the upstream `setup` with `GSTACK_PREBUILT=1`, so activation is offline and only does skill registration
 
 The build is hermetic: `bun install` and `bun build --compile` run inside Nix, gated by a per-system `nodeModulesHash` table in `nix/gstack.nix`.
-Bumping the upstream rev or `bun.lock` means re-pinning that hash, which `nix-gstack pin` in the dev shell does.
+Bumping the upstream rev or `bun.lock` means re-pinning that hash, which `gstack-nix pin` in the dev shell does.
 A curated `nix/compromised-packages.txt` is scanned against `bun.lock` (wired into `nix flake check` as `checks.<sys>.supply-chain`) and refuses the build on a known-compromised dependency.
 
 ## Dev shell
@@ -22,18 +22,18 @@ check       # nix flake check
 fmt         # nix fmt (nixfmt)
 fmt-check   # verify formatting without writing
 update-flake
-nix-gstack pin          # re-pin gstack to upstream HEAD (--help for options)
+gstack-nix pin          # re-pin gstack to upstream HEAD (--help for options)
 ```
 
 ## Consuming from another flake
 
 ```nix
 {
-  inputs.nix-gstack.url = "github:nhooey/nix-gstack";
+  inputs.gstack-nix.url = "github:nhooey/gstack-nix";
 
-  outputs = { self, nixpkgs, nix-gstack, ... }:
+  outputs = { self, nixpkgs, gstack-nix, ... }:
     let system = "aarch64-darwin"; in {
-      packages.${system}.gstack = nix-gstack.packages.${system}.gstack;
+      packages.${system}.gstack = gstack-nix.packages.${system}.gstack;
     };
 }
 ```
@@ -42,11 +42,11 @@ nix-gstack pin          # re-pin gstack to upstream HEAD (--help for options)
 
 Each skill is also a package, `agent-skill-garrytan-<name>`, rendered so that the paths it would take from `~/.claude/skills/gstack` point into the Nix store instead.
 No `gstack` folder is installed, and nothing is written outside Nix except gstack's own runtime state in `~/.gstack`.
-List nix-gstack as a source of agent-skills-nix's `mkDevshellSkillsFlake` and pick skills by name:
+List gstack-nix as a source of agent-skills-nix's `mkDevshellSkillsFlake` and pick skills by name:
 
 ```nix
 {
-  source = nix-gstack;
+  source = gstack-nix;
   skills = [ "plan-eng-review" "investigate" ];
   prefix = "gstack"; # installs /gstack-plan-eng-review and /gstack-investigate
 }
@@ -55,6 +55,6 @@ List nix-gstack as a source of agent-skills-nix's `mkDevshellSkillsFlake` and pi
 Or run it directly:
 
 ```sh
-nix run github:nhooey/nix-gstack
+nix run github:nhooey/gstack-nix
 # stages gstack into ~/.local/share/gstack and runs its setup script
 ```

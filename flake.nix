@@ -1,5 +1,5 @@
 {
-  description = "nix-gstack — Nix packaging for gstack, consumable by NUR";
+  description = "gstack-nix — Nix packaging for gstack, consumable by NUR";
 
   inputs = {
     # Track the rolling `nixos-unstable` channel so gstack picks up recent Bun
@@ -88,7 +88,7 @@
           skillNames = skillNamesFor lib src;
 
           # One `agent-skill-garrytan-<name>` package per skill, from its
-          # rendered folder, so an agent-skills-nix consumer can list nix-gstack
+          # rendered folder, so an agent-skills-nix consumer can list gstack-nix
           # as a source and pick skills by name, with a `prefix` if it wants one.
           skillPackages = lib.foldl' (
             acc: name:

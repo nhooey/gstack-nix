@@ -1,6 +1,6 @@
-# Usage: test.sh NIX-GSTACK GSTACK-NIX
+# Usage: test.sh GSTACK-NIX-TOOL GSTACK-NIX
 #
-# Tests nix-gstack's argument parsing and its edits to nix/gstack.nix,
+# Tests gstack-nix's argument parsing and its edits to nix/gstack.nix,
 # by sourcing the script so that nothing reaches the network or Nix.
 # GSTACK-NIX is the real nix/gstack.nix, so a change to its layout that
 # the edits no longer match fails here. Writes scratch files to the

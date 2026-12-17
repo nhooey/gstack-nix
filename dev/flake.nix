@@ -1,5 +1,5 @@
 {
-  description = "Development-only flake inputs for nix-gstack";
+  description = "Development-only flake inputs for gstack-nix";
 
   inputs = {
     # Named with a `dev-` prefix so `flake-parts` `partitions` (`inputs //

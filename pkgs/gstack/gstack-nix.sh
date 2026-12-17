@@ -1,7 +1,7 @@
-# nix-gstack: maintenance commands for this repository's gstack package.
+# gstack-nix: maintenance commands for this repository's gstack package.
 #
 # Sourcing this file defines its functions without running anything;
-# tests/integration/nix-gstack.sh does that to test the argument parsing
+# tests/integration/gstack-nix.sh does that to test the argument parsing
 # and the edits to pkgs/gstack/default.nix.
 
 # The `lib.fakeHash` value: a hash no fetch can match, so the build's
@@ -11,18 +11,18 @@ upstream_url="https://github.com/garrytan/gstack"
 
 usage() {
   cat <<'EOF'
-Usage: nix-gstack [-h|--help] COMMAND [OPTION...]
+Usage: gstack-nix [-h|--help] COMMAND [OPTION...]
 
 Commands:
   pin     Re-pin the gstack source and its node_modules hash in pkgs/gstack/default.nix
 
-Run `nix-gstack COMMAND --help` for a command's options.
+Run `gstack-nix COMMAND --help` for a command's options.
 EOF
 }
 
 pin_usage() {
   cat <<'EOF'
-Usage: nix-gstack pin [--rev REV | --node-modules-only] [--system SYSTEM]
+Usage: gstack-nix pin [--rev REV | --node-modules-only] [--system SYSTEM]
 
 Points pkgs/gstack/default.nix at an upstream gstack commit and re-pins the hashes
 that depend on it: src.hash, then the SYSTEM entry of nodeModulesHash.
@@ -40,8 +40,8 @@ EOF
 }
 
 die_usage() {
-  echo "nix-gstack: $1" >&2
-  echo "Run \`nix-gstack --help\` for usage." >&2
+  echo "gstack-nix: $1" >&2
+  echo "Run \`gstack-nix --help\` for usage." >&2
   exit 2
 }
 
@@ -101,7 +101,7 @@ set_src() {
     END { if (!done_rev || !done_hash) exit 1 }
   ' "$1" >"$1.tmp" || {
     rm -f "$1.tmp"
-    echo "nix-gstack: no src rev and hash found in $1" >&2
+    echo "gstack-nix: no src rev and hash found in $1" >&2
     return 1
   }
   mv "$1.tmp" "$1"
@@ -127,7 +127,7 @@ set_node_modules_hash() {
     END { if (!done) exit 1 }
   ' "$1" >"$1.tmp" || {
     rm -f "$1.tmp"
-    echo "nix-gstack: no nodeModulesHash table found in $1" >&2
+    echo "gstack-nix: no nodeModulesHash table found in $1" >&2
     return 1
   }
   mv "$1.tmp" "$1"
@@ -149,17 +149,17 @@ fetch_hash() {
     override=(--override-input systems "github:nix-systems/$system")
   fi
   log=$(mktemp)
-  echo "nix-gstack: building $attr for $system to learn its hash" >&2
+  echo "gstack-nix: building $attr for $system to learn its hash" >&2
   if nix build --no-link "${override[@]}" "$root#packages.$system.default.$attr" 2>"$log"; then
     rm -f "$log"
-    echo "nix-gstack: $attr built against the fake hash; nothing to learn" >&2
+    echo "gstack-nix: $attr built against the fake hash; nothing to learn" >&2
     return 1
   fi
   hash=$(parse_got_hash <"$log")
   if [ -z "$hash" ]; then
     cat "$log" >&2
     rm -f "$log"
-    echo "nix-gstack: the $attr build failed without a hash mismatch" >&2
+    echo "gstack-nix: the $attr build failed without a hash mismatch" >&2
     return 1
   fi
   rm -f "$log"
@@ -187,23 +187,23 @@ cmd_pin() {
   if [ "$pin_node_modules_only" -eq 0 ]; then
     rev=${pin_rev:-$(git ls-remote "$upstream_url" HEAD | cut -f1)}
     [ -n "$rev" ] || {
-      echo "nix-gstack: could not read upstream HEAD from $upstream_url" >&2
+      echo "gstack-nix: could not read upstream HEAD from $upstream_url" >&2
       return 1
     }
     set_src "$file" "$rev" "$fake_hash"
     hash=$(fetch_hash "$root" "$system" src)
     set_src "$file" "$rev" "$hash"
-    echo "nix-gstack: src pinned to $rev ($hash)" >&2
+    echo "gstack-nix: src pinned to $rev ($hash)" >&2
   fi
 
   set_node_modules_hash "$file" "$system" "$fake_hash"
   hash=$(fetch_hash "$root" "$system" nodeModules)
   set_node_modules_hash "$file" "$system" "$hash"
-  echo "nix-gstack: nodeModulesHash.$system pinned to $hash" >&2
+  echo "gstack-nix: nodeModulesHash.$system pinned to $hash" >&2
 
   trap - EXIT
   rm -f "$backup"
-  echo "nix-gstack: done; run \`check\` to build and test the result" >&2
+  echo "gstack-nix: done; run \`check\` to build and test the result" >&2
 }
 
 main() {
